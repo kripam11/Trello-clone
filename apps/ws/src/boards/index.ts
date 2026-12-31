@@ -164,6 +164,75 @@ wss.on("connection",(socket)=>{
         });
 
         }
+
+        if(parsedData.type === "move_issue"){
+          const issueId = Number(parsedData.issueId);
+          const direction = parsedData.direction;
+          if (!Number.isInteger(issueId) || issueId <= 0) {
+  throw new Error("Invalid issue ID");
+}
+
+if (direction !== "left" && direction !== "right") {
+  throw new Error("Invalid direction");
+}
+          const issue = await prisma.issues.findUnique({
+            where : {id : issueId}
+          })
+          if(!issue) throw new Error('Issue not found');
+
+          const boardId = issue.boardId;
+          if(clientBoards.get(socket)!==boardId) throw new Error('Not subscribed to board');
+          if (issue.sectionId === null) throw new Error("Issue has no section");
+          const current_section = await prisma.section.findUnique({
+            where : {id : issue.sectionId}
+          })
+          if (!current_section) throw new Error("Current section not found");
+          const target_section = await prisma.section.findFirst({
+            where : {boardId, position : direction === "right" ? {gt :current_section.position} : {lt : current_section.position}},
+            orderBy : {position : direction === "right" ? "asc" : "desc"}
+          })
+
+          const updated_issue = await prisma.$transaction(async (tx)=>{
+            const source_issue = await tx.issues.findMany({
+              where : {
+                boardId,
+                sectionId : current_section.id,
+                id : {not : issueId}
+              },
+              orderBy : {position : "asc"}
+            })
+            const target_issues = await tx.issues.findMany({
+              where : {
+                boardId,
+                sectionId : target_section.id
+              },
+              orderBy : {position : "asc"}
+            })
+
+            for(let i=0;i<source_issue.length;i++){
+              await tx.issues.update({
+                where : {id : source_issue[i].id},
+                data : { position : i}
+              })
+            }
+            return await tx.issues.update({
+              where : {id : issueId},
+              data : {
+                sectionId : target_section.id,
+                position : target_issues.length
+              }
+            })
+          })
+
+          wss.clients.forEach((client)=>{
+            if(client.readyState ===WebSocket.OPEN && clientBoards.get(client) === boardId){
+              client.send(JSON.stringify({
+                type : "issue_updated",
+                issue : updated_issue
+              }))
+            }
+          })
+        }
        }
        catch(err){
         console.log("Error occured : ",err);
