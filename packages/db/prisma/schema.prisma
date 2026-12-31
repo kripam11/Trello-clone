@@ -1,0 +1,95 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id Int @id @default(autoincrement())
+  username String
+  password String 
+  avatarUrl      String?
+  membership Membership[]
+  issueMappings IssueMapping[]
+}
+model Org {
+  id Int @id @default(autoincrement())
+  name String
+  description String
+  boards Boards[]
+  membership Membership[]
+  pendingMembership PendingMembership[]
+}
+
+model Boards {
+  id Int @id @default(autoincrement())
+  title String
+  orgId Int 
+  org Org @relation(fields:[orgId],references:[id])
+  issues Issues[]
+  sections Section[]
+}
+model Issues {
+  id Int @id @default(autoincrement())
+  title String
+  description String
+  boardId Int 
+  board Boards @relation(fields:[boardId],references : [id])
+  comments Comments[]
+  mappings IssueMapping[]
+  sectionId Int?
+section   Section? @relation(fields: [sectionId], references: [id])
+position  Int      @default(0)
+createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([boardId, sectionId, position])
+}
+model Membership {
+  id Int @id @default(autoincrement())
+  userId Int
+  orgId Int
+  role String
+  user User @relation(fields : [userId],references : [id])
+  org Org @relation(fields : [orgId],references : [id])
+  @@unique([userId, orgId])
+}
+
+model Section {
+  id Int @id @default(autoincrement())
+  title String
+   description String   @default("")
+  boardId Int
+  board Boards  @relation(fields : [boardId], references : [id],onDelete: Restrict) 
+  position Int @default(0)
+  issues   Issues[]
+   @@unique([boardId, title])
+}
+model IssueMapping {
+  id Int @id @default(autoincrement())
+  userId Int
+  issueId Int
+  user User @relation(fields: [userId],references: [id])
+  issue Issues @relation(fields: [issueId],references: [id])
+  @@unique([userId, issueId])
+}
+model Comments {
+  id Int @id @default(autoincrement())
+  connID Int 
+  issueId Int
+  issue Issues @relation(fields: [issueId],references: [id])
+}
+model PendingMembership {
+  id Int @id @default(autoincrement())
+  username String
+  orgId Int
+  org Org @relation(fields:[orgId],references: [id])
+}
