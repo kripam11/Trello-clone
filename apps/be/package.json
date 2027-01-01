@@ -13,14 +13,16 @@
     "typescript": "^7"
   },
   "dependencies": {
+    "@repo/zod": "*",
     "@types/bcrypt": "^6.0.0",
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
+    "axios": "^1.23.0",
     "bcrypt": "^6.0.0",
     "db": "*",
+    "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "jsonwebtoken": "^9.0.3",
-    "secret": "*",
-    "zod": "*"
+    "secret": "workspace:*"
   }
 }

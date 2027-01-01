@@ -1,6 +1,14 @@
 import type { NextFunction,Request,Response } from "express";
 import jwt from "jsonwebtoken";
-import { JWT_SECRET } from "secret/jwtt";
+// import { JWT_SECRET } from "secret/jwtt";
+import dotenv from "dotenv";
+import path from "node:path";
+
+dotenv.config({
+  path: path.resolve(import.meta.dirname, "../../packages/secret/.env"),
+});
+
+const { JWT_SECRET } = await import("secret");
 
 export function auth(req:Request,res:Response, next:NextFunction){
     const token = req.headers.authorization?.split(" ")[1];

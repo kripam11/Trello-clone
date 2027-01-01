@@ -1,10 +1,17 @@
 import express from "express";
-import {prisma} from "db/client";
-import {SigninSchema, SignupSchema,OrgSchema,SectionSchema,BoardSchema,IssueMappingSchema,IssueSchema,MembershipSchema,PendingMembershipSchema,CommentsSchema} from "zod/zodd";
+import {prisma} from "db";
+import {SigninSchema, SignupSchema,OrgSchema,SectionSchema,BoardSchema,IssueMappingSchema,IssueSchema,MembershipSchema,PendingMembershipSchema,CommentsSchema} from "@repo/zod/zodd";
 import jwt from "jsonwebtoken"
 import { auth } from "./middleware";
 import bcrypt from "bcrypt";
-import { JWT_SECRET } from "secret/jwtt";
+import dotenv from "dotenv";
+import path from "node:path";
+
+dotenv.config({
+  path: path.resolve(import.meta.dirname, "../../packages/secret/.env"),
+});
+
+const { JWT_SECRET } = await import("secret");
 
 const app = express();
 app.use(express.json());
@@ -20,7 +27,7 @@ app.post("/signup", async (req,res)=>{
     const existing_user = await prisma.user.findUnique({
         where : {username : parsedData.data.username}
     });
-    if(!existing_user){
+    if(existing_user){
         return res.status(402).json({
             message : "User already exists"
         })
@@ -88,7 +95,7 @@ app.get("/session",auth , async(req,res)=>{
     
 })
 
-app.post("/organization",auth, async (req,res)=>{
+app.post("/organization_create",auth, async (req,res)=>{
     const parsedData = await OrgSchema.safeParse(req.body);
     if(!parsedData.success){
         return res.status(400).json({
@@ -97,15 +104,21 @@ app.post("/organization",auth, async (req,res)=>{
     }
     try{
         const org = await prisma.org.create({
-            data: {
-                ...parsedData.data,
-                membership : {
-                    create : {
-                        userId: req.userId,
-                        role: "ADMIN",
-                    }
-                }
+            data : {
+                name : parsedData.data.name,
+                description : parsedData.data.description
             }
+        })
+        await prisma.membership.create({
+            data : {
+                userId : req.userId,
+                orgId : org.id,
+                role : "admin"
+            }
+        })
+        return res.status(200).json({
+            message : "Organization created successfully",
+            data : org
         })
     }
     catch(err){
@@ -113,6 +126,46 @@ app.post("/organization",auth, async (req,res)=>{
             message : "Could not create Organization"
         })
     }
+})
+
+app.put("/organization/:orgId",auth, async (req,res)=>{
+    const parsedData = await OrgSchema.safeParse(req.body);
+    if(!parsedData.success){
+        return res.status(400).json({
+            message : "Incorrect inputs added"
+        })
+    }
+    const orgId = Number(req.params.orgId);
+    if(!orgId){
+        return res.status(500).json({
+            message : "Enter Organization id"
+        })
+    }
+    const userId = req.userId;
+    const org = await prisma.membership.findFirst({
+        where : {
+            orgId : orgId,
+            userId : userId,
+            role : "admin"
+        }
+    })
+    if(!org || isNaN(orgId)){
+        return res.status(402).json({
+            message : "Not existed with role as admin"
+        })
+    }
+    const org_update = await prisma.org.update({
+        where : {
+            id : orgId
+        }, data : {
+            name : parsedData.data.name,
+            description : parsedData.data.description
+        }
+    })
+    return res.status(200).json({
+        message : "Organization updated successfully"
+    })
+
 })
 app.get("/organization",auth,async (req,res)=>{
     try {
@@ -158,5 +211,7 @@ catch {
   }
 })
 
-
+// export function sum(a:Number, b:Number){
+//     return a+b;
+// }
 app.listen(3000);
