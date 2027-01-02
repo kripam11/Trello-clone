@@ -19,6 +19,12 @@ model User {
   avatarUrl      String?
   membership Membership[]
   issueMappings IssueMapping[]
+  invitation Invitations[]
+  comment Comments[]
+}
+enum Role {
+  member
+  admin
 }
 model Org {
   id Int @id @default(autoincrement())
@@ -26,7 +32,9 @@ model Org {
   description String
   boards Boards[]
   membership Membership[]
-  pendingMembership PendingMembership[]
+  // pendingMembership PendingMembership[]
+  invitation Invitations[]
+  
 }
 
 model Boards {
@@ -57,7 +65,7 @@ model Membership {
   id Int @id @default(autoincrement())
   userId Int
   orgId Int
-  role String
+  role Role
   user User @relation(fields : [userId],references : [id])
   org Org @relation(fields : [orgId],references : [id])
   @@unique([userId, orgId])
@@ -86,10 +94,29 @@ model Comments {
   connID Int 
   issueId Int
   issue Issues @relation(fields: [issueId],references: [id])
+  userId Int?
+  user User? @relation(fields: [userId],references: [id])
 }
-model PendingMembership {
+// model PendingMembership {
+//   id Int @id @default(autoincrement())
+//   username String
+//   orgId Int
+//   org Org @relation(fields:[orgId],references: [id])
+// }
+model Invitations {
   id Int @id @default(autoincrement())
   username String
   orgId Int
-  org Org @relation(fields:[orgId],references: [id])
-}
+  role Role @default(member)
+  invitedBy Int
+  inviter User @relation(fields: [invitedBy],references: [id])
+  status InvitationsStatus @default(PENDING)
+  createdAt DateTime @default(now())
+  org Org @relation(fields: [orgId],references: [id])
+  }
+
+  enum InvitationsStatus {
+    PENDING
+    ACCEPTED
+    REJECTED
+  }

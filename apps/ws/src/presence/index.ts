@@ -1,7 +1,7 @@
 import {WebSocketServer} from "ws";
 import {prisma} from "db";
 import jwt from "jsonwebtoken"
-import { JWT_SECRET } from "secret/jwtt";
+import { JWT_SECRET } from "secret";
 
 const ROOMS: Record<string , {user : {id:number;username : string; avatarUrl : string|null};socket:WebSocket}[] > = {}; 
 
@@ -13,25 +13,34 @@ server.on("listening", () => {
 server.on("error", (err) => {
   console.log("Server error:", err);
 });
-server.on("connection",(socket)=>{
+server.on("connection",(socket,request)=>{
     // let joined_room = null;
+    const query = request.url?.split("?")[1] ?? ""
+    const token = new URLSearchParams(query).get("token");
+
+    if(!token){
+        socket.close(1008,"Token is missing");
+        return;
+    }
+    let decoded : {userId : number};
+    try{
+        decoded = jwt.verify(token,JWT_SECRET) as {userId : number};
+       
+    }
+    catch{
+        socket.close(1008,"Invalid Token");
+        return;
+    }
+    const userId =Number( decoded.userId);
     socket.on("message", async (data)=>{
         const parsedData = await JSON.parse(data.toString());
 
         if(parsedData.type === "join"){
             
             const boardId = Number(parsedData.boardId);
-            
-            const token = parsedData.token;
-            if(!token){
-                throw new Error("Token is missing");
-            }
-             if (!process.env.JWT_SECRET) {
-    throw new Error("JWT_SECRET is missing");
-             }
-             const decoded = jwt.verify(token,process.env.JWT_SECRET) as {userId : number}
-             const userId = Number(decoded.userId);
-            
+            if (!Number.isInteger(boardId) || boardId <= 0) {
+    return;
+}
             const dbUser = await prisma.user.findUnique({
                 where : {id:userId},
                 select : {

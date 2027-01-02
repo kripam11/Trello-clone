@@ -1,6 +1,6 @@
 import express from "express";
 import {prisma} from "db";
-import {SigninSchema, SignupSchema,OrgSchema,SectionSchema,BoardSchema,IssueMappingSchema,IssueSchema,MembershipSchema,PendingMembershipSchema,CommentsSchema} from "@repo/zod/zodd";
+import {SigninSchema,memberInviteSchema, SignupSchema,OrgSchema,SectionSchema,BoardSchema,IssueMappingSchema,IssueSchema,MembershipSchema,PendingMembershipSchema,CommentsSchema} from "@repo/zod/zodd";
 import jwt from "jsonwebtoken"
 import { auth } from "./middleware";
 import bcrypt from "bcrypt";
@@ -193,7 +193,7 @@ app.delete("/organization",auth,async (req,res)=>{
   }
   try {
     const membership = await prisma.membership.findFirst({
-      where: { orgId, userId: req.userId, role: "ADMIN" },
+      where: { orgId, userId: req.userId, role: "admin" },
     });
 
     if (!membership) {
@@ -209,6 +209,202 @@ catch {
       message: "Could not delete organization. It may still contain related records.",
     });
   }
+})
+
+app.get("/boards", auth,async (req,res)=>{
+    const userId = req.userId;
+    const orgId = Number(req.query.orgId);
+    if(!orgId || isNan(orgId)){
+        return res.status(400).json({
+            message : "Org id not provided"
+        })
+    }
+
+    const membership = await prisma.membership.findFirst({
+        where : {
+            userId,
+            orgId
+        }
+    })
+    if(!membership){
+        return res.status(403).json({
+            message : "Not found"
+        })
+    }
+
+    const board = await prisma.boards.findMany({
+        where : {
+            orgId : orgId
+        }
+    })
+    return res.status(200).json({
+        data : board
+    })
+
+})
+
+app.post("/boards/create",auth, async (req,res)=>{
+    const parsedData = await BoardSchema.safeParse(req.body);
+    if(!parsedData.success){
+        return res.status(402).json({
+            message : "Invalid inputs"
+        })
+    }
+    const orgId = parsedData.data.orgId;
+    const title = parsedData.data.title;
+    const userId = req.userId;
+    const membership = await prisma.membership.findFirst({
+        where : {
+            orgId,
+            userId
+        }
+    })
+    if(!membership){
+        return res.status(403).json({
+            message : "Not authorized for this organization"
+        })
+    }
+
+    const board_create = await prisma.boards.create({
+        data : {
+            orgId,
+            title
+        }
+    })
+    return res.status(200).json({
+        message : "Board created successfully",
+        data : board_create
+    })
+
+})
+
+app.post("/invite",auth, async (req,res)=>{
+    const parsedData = await memberInviteSchema.safeParse(req.body);
+    if(!parsedData.success){
+        return res.status(400).json({
+            message : "Invalid inputs"
+        })
+    }
+
+    const userId = req.userId;
+    const orgId = parsedData.data.orgId;
+    const invitedUser = parsedData.data.username;
+
+    const admin = await prisma.membership.findFirst({
+        where : {
+            orgId,
+            userId,
+            role : "admin"
+        }
+    })
+
+    if (!admin) {
+        return res.status(403).json({
+            message: "Only admin can invite users"
+        });
+    }
+    // Check if invited user exists
+    const user = await prisma.user.findUnique({
+        where: {
+            username : invitedUser
+        }
+    });
+    if (!user) {
+        return res.status(404).json({
+            message: "User not found"
+        });
+    }
+    const invitedUserId = user.id;
+    // Check existing membership
+    const existingMembership = await prisma.membership.findFirst({
+        where: {
+            orgId,
+            userId: invitedUserId
+        }
+    });
+
+    if (existingMembership) {
+        return res.status(409).json({
+            message: "User already belongs to this organization"
+        });
+    }
+    const invitation = await prisma.invitations.create({
+        data: {
+            username : invitedUser,
+            orgId,
+            invitedBy : invitedUserId,
+            role: "member"
+        }
+    });
+
+    return res.status(200).json({
+        message: "User invited successfully",
+        invitationId : invitation.id
+    });
+
+})
+
+app.post("/invite/:inviteId",auth,async (req,res)=>{
+    const userId = req.userId;
+    const inviteId = Number(req.params.inviteId);
+
+    if (!Number.isInteger(inviteId) || inviteId <= 0) {
+        return res.status(400).json({
+            message: "Invalid invitation id"
+        });
+    }
+    const invite = await prisma.invitations.findUnique({
+        where : {
+            id : inviteId
+        }
+    })
+    if(!invite){
+        return res.status(404).json({
+            message : "Invalid invitation id"
+        })
+    }
+
+    // Check whether invitation belongs to logged-in user
+    const user = await prisma.user.findUnique({
+        where: {
+            id: userId
+        }
+    });
+
+    if (!user || user.username !== invite.username) {
+        return res.status(403).json({
+            message: "This invitation is not for you"
+        });
+    }
+
+    // Check invitation status
+    if (invite.status !== "PENDING") {
+        return res.status(400).json({
+            message: "Invitation is no longer pending"
+        });
+    }
+    // Add user to organization and accept invitation
+    await prisma.$transaction([
+        prisma.membership.create({
+            data: {
+                userId,
+                orgId: invite.orgId,
+                role: invite.role
+            }
+        }),
+        prisma.invitations.update({
+            where: {
+                id: inviteId
+            },
+            data: {
+                status: "ACCEPTED"
+            }
+        })
+    ]);
+    return res.status(200).json({
+        message: "Invitation accepted successfully"
+    });
+
 })
 
 // export function sum(a:Number, b:Number){

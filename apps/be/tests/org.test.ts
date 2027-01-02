@@ -45,7 +45,7 @@ describe("all organization tests",()=>{
         })
         const userOrg = response3.data.data.id
 
-    })
+    },15000)
 describe("Organization creation tests", ()=>{
     it("is able to create an organization with right inputs",async ()=>{
         const response = await axios.post(`${BACKEND_URL}/organization_create`,{

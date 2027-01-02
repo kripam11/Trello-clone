@@ -36,8 +36,7 @@ export function Board() {
       ws.send(
         JSON.stringify({
           type: "join",
-          boardId: Number(boardId),
-          token: token,
+          boardId: Number(boardId)
         })
       );
     };

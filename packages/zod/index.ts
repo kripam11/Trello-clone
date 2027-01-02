@@ -33,6 +33,10 @@ export const MembershipSchema = z.object({
   orgId: z.number().int().positive(),
   role: z.string(),
 });
+export const memberInviteSchema = z.object({
+  username : z.email(),
+  orgId : z.number().int().positive()
+})
 
 export const SectionSchema = z.object({
   title: z.string().min(1),
