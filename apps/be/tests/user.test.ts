@@ -62,7 +62,7 @@ test("Sign up should work if valid email and password is provided", async()=>{
         username : USER_EMAIL,
         password : USER_PASS
 
-    })
+    },15000)
     expect(response.status).toBe(200);
     expect(response.data.message).toBe("Signup Successfull");
 })

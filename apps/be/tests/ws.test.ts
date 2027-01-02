@@ -83,4 +83,73 @@ describe("Realtime tests",()=>{
         })
 
     })
+
+    it("should be able to connect if token is valid",async ()=>{
+        await new Promise<void>((resolve, reject)=>{
+            const ws = new WebSocket(`${WS_URL}?token=${jwtToken1}`);
+            // ws.onclose = ()=>{
+            //     expect.fail();
+            //     resolve
+            // }
+            // ws.onopen = ()=>{
+            //     setTimeout(()=>{
+            //         resolve
+            //         // ws.close()
+            //     },30000)
+            // }
+            ws.onopen = () => {
+            ws.close();
+            resolve();
+        };
+
+        ws.onerror = () => {
+            reject(new Error("WebSocket connection failed"));
+        };
+
+        ws.onclose = () => {
+            // Expected after successful connection.
+        };
+        })
+
+    })
+
+ it("if user1 joins, user2 should receive a join event", async () => {
+    const ws1 = new WebSocket(`${WS_URL}?token=${jwtToken1}`);
+    const ws2 = new WebSocket(`${WS_URL}?token=${jwtToken2}`);
+
+    await Promise.all([new Promise(r => ws1.onopen = r),new Promise(r => ws2.onopen = r)]);
+
+    let receivedMessage = 0;
+
+    const messagePromise = new Promise<void>(resolve => {
+        ws1.onmessage = (ev) => {
+            const parsedMessage = JSON.parse(ev.data.toString());
+
+            if (receivedMessage === 0) {
+                expect(parsedMessage.type).toBe("initial_state");
+                receivedMessage++;
+            } else {
+                expect(parsedMessage.type).toBe("join");
+                resolve();
+            }
+        };
+    });
+
+    ws1.send(JSON.stringify({
+        type: "join",
+        boardId
+    }));
+
+    await new Promise(r => setTimeout(r, 100));
+
+    ws2.send(JSON.stringify({
+        type: "join",
+        boardId
+    }));
+
+    await messagePromise;
+
+    ws1.close();
+    ws2.close();
+});
 })

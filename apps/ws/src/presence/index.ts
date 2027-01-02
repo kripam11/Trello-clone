@@ -1,7 +1,14 @@
 import {WebSocketServer} from "ws";
 import {prisma} from "db";
 import jwt from "jsonwebtoken"
-import { JWT_SECRET } from "secret";
+import dotenv from "dotenv";
+import path from "node:path";
+
+dotenv.config({
+  path: path.resolve(import.meta.dirname, "../../../../packages/secret/.env"),
+});
+
+const { JWT_SECRET } = await import("secret");
 
 const ROOMS: Record<string , {user : {id:number;username : string; avatarUrl : string|null};socket:WebSocket}[] > = {}; 
 
