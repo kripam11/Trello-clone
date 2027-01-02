@@ -93,6 +93,7 @@ model Comments {
   id Int @id @default(autoincrement())
   connID Int 
   issueId Int
+  content String
   issue Issues @relation(fields: [issueId],references: [id])
   userId Int?
   user User? @relation(fields: [userId],references: [id])

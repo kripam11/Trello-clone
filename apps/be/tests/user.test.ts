@@ -13,7 +13,7 @@ import axios from "axios";
 //     expect(ans).toBe(4000005);
 // })/
 
-const BACKEND_URL = "http://localhost:3000";
+const BACKEND_URL = "http://localhost:3000/api/v1";
 const USER_EMAIL = `kripa${Math.random()}@gmail.com`;
 const USER_PASS = "1234567"
 test("Sign up shouldn't work if email not provided", async()=>{

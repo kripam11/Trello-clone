@@ -3,7 +3,7 @@ import axios from "axios";
 import { response } from "express";
 
 
-const BACKEND_URL = "http://localhost:3000";
+const BACKEND_URL = "http://localhost:3000/api/v1";
 const USER_EMAIL = `kripa${Math.random()}@gmail.com`; 
 const USER2_EMAIL = `kripa${Math.random()}@gmail.com`; 
 const USER_PASS = "1234567"

@@ -24,8 +24,7 @@ export const BoardSchema = z.object({
 
 export const IssueSchema = z.object({
   title: z.string().min(1),
-  description: z.string(),
-  boardId: z.number().int().positive(),
+  description: z.string()
 });
 
 export const MembershipSchema = z.object({
@@ -49,7 +48,7 @@ export const IssueMappingSchema = z.object({
 });
 
 export const CommentsSchema = z.object({
-  connID: z.number().int(),
+  content : z.string().min(3),
   issueId: z.number().int().positive(),
 });
 
